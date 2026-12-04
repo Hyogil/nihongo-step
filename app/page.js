@@ -3,6 +3,7 @@ import {useEffect,useMemo,useState} from 'react';
 import {createClient} from '@supabase/supabase-js';
 import Reading,{ReadingContext} from './Reading';
 import {playAudio,stopAudio} from './audio';
+import {buildReviewQuizzes} from './lib/review-quizzes.mjs';
 import Workspace from './Workspace';
 const tabs=['대시보드','오늘의 학습','단어','표현','문법','복습 퀴즈','오답 복습','학습 기록','문장 연습','듣기','AI 회화','즐겨찾기','설정','관리자'];
 const uid=(category,jp)=>category+':'+jp.normalize('NFKC').trim();
@@ -11,15 +12,25 @@ export default function Home(){
  const [session,S]=useState(null),[email,E]=useState(''),[notice,N]=useState(''),[lessons,L]=useState([]),[progress,P]=useState([]),[attempts,A]=useState([]),[tab,T]=useState(tabs[0]),[date,D]=useState(''),[idx,I]=useState(0),[chosen,C]=useState(null),[reveal,R]=useState(false),[busy,B]=useState(false);
  const [showPron,setShowPron]=useState(true),[speed,setSpeed]=useState(1);
  useEffect(()=>stopAudio,[]);
- async function load(){if(!db)return;const [l,p,a]=await Promise.all([db.from('lessons').select('*').order('lesson_date',{ascending:false}),db.from('progress').select('*'),db.from('quiz_attempts').select('*').order('created_at',{ascending:false}).limit(1000)]);if(l.error||p.error||a.error){N('데이터 조회 실패: '+(l.error||p.error||a.error).message);return;} L(l.data);P(p.data);A(a.data);D(d=>d||l.data[0]?.lesson_date||'');}
+ async function loadProgress(){
+   const data=[];
+   for(let offset=0;;offset+=500){
+     const page=await db.from('progress').select('*').order('item_id').range(offset,offset+499);
+     if(page.error)return page;
+     data.push(...page.data);
+     if(page.data.length<500)return {data};
+   }
+ }
+ async function load(){if(!db)return;const [l,p,a]=await Promise.all([db.from('lessons').select('*').order('lesson_date',{ascending:false}),loadProgress(),db.from('quiz_attempts').select('*').order('created_at',{ascending:false}).limit(1000)]);if(l.error||p.error||a.error){N('데이터 조회 실패: '+(l.error||p.error||a.error).message);return;} L(l.data);P(p.data);A(a.data);D(d=>d||l.data[0]?.lesson_date||'');}
  useEffect(()=>{if(!db)return;db.auth.getSession().then(({data})=>S(data.session));const {data}=db.auth.onAuthStateChange((_,s)=>S(s));return()=>data.subscription.unsubscribe();},[db]);
  useEffect(()=>{if(session)load();else{L([]);P([]);A([]);D('');}},[session?.user?.id]);
  const all=useMemo(()=>{const map=new Map();for(const l of lessons){const c=l.content;for(const [cat,items] of [['단어',c.sentences.flatMap(s=>s.words)],['표현',c.expressions],['문법',c.grammar]])for(const x of items){const id=uid(cat,x.jp);if(!map.has(id))map.set(id,{...x,id,category:cat});}}return [...map.values()];},[lessons]);
- const quizzes=useMemo(()=>lessons.flatMap(l=>l.content.quizzes.map((q,i)=>({...q,id:'quiz:'+l.lesson_date+':'+i,category:'복습 퀴즈'}))),[lessons]);
- const pm=new Map(progress.map(p=>[p.item_id,p])); const due=all.filter(x=>pm.has(x.id)&&new Date(pm.get(x.id).due_at)<=new Date()); const wrong=[...all,...quizzes].filter(x=>pm.has(x.id)&&pm.get(x.id).correct<pm.get(x.id).attempts&&pm.get(x.id).level<5); const items=tab==='오답 복습'?wrong:tab==='복습 퀴즈'?quizzes:all.filter(x=>x.category===tab);const item=items[idx%Math.max(items.length,1)];const lesson=lessons.find(l=>l.lesson_date===date)||lessons[0];
- function go(t){stopAudio();T(t);I(0);C(null);R(false);N('');}
- async function answer(ok){if(busy||chosen!==null||!item)return;B(true);const {error}=await db.rpc('record_answer',{p_item_id:item.id,p_category:item.category,p_correct:ok});if(error){N(error.message);B(false);return;} C(ok);R(true);await load();B(false);}
- function next(){I(i=>i+1);C(null);R(false);}
+ const quizzes=useMemo(()=>buildReviewQuizzes(lessons),[lessons]);
+ const [quizType,setQuizType]=useState('전체'),[answered,setAnswered]=useState(null);
+ const pm=new Map(progress.map(p=>[p.item_id,p])); const due=all.filter(x=>pm.has(x.id)&&new Date(pm.get(x.id).due_at)<=new Date()); const wrong=[...all,...quizzes].filter(x=>pm.has(x.id)&&pm.get(x.id).correct<pm.get(x.id).attempts&&pm.get(x.id).level<5); const items=tab==='오답 복습'?wrong:tab==='복습 퀴즈'?quizzes.filter(q=>quizType==='전체'||q.type===quizType):all.filter(x=>x.category===tab);const item=answered||items[idx%Math.max(items.length,1)];const lesson=lessons.find(l=>l.lesson_date===date)||lessons[0];
+ function go(t){setAnswered(null);stopAudio();T(t);I(0);C(null);R(false);N('');}
+ async function answer(ok){if(busy||chosen!==null||!item)return;B(true);const {error}=await db.rpc('record_answer',{p_item_id:item.id,p_category:item.category,p_correct:ok});if(error){N(error.message);B(false);return;} setAnswered(item);C(ok);R(true);await load();B(false);}
+ function next(){if(items.some(x=>x.id===item.id))I(i=>i+1);setAnswered(null);C(null);R(false);}
  async function login(e){e.preventDefault();const {error}=await db.auth.signInWithOtp({email,options:{emailRedirectTo:window.location.origin,shouldCreateUser:false}});N(error?error.message:'이메일로 전송한 로그인 링크를 확인하세요.');}
  const total=progress.reduce((s,p)=>s+p.attempts,0),correct=progress.reduce((s,p)=>s+p.correct,0),mastered=progress.filter(p=>p.level===5).length;
  if(!db)return <main><h1>NIHONGO STEP</h1><p>Supabase 공개 환경변수를 등록한 후 재배포하세요.</p></main>;
@@ -27,6 +38,7 @@ export default function Home(){
  return <ReadingContext.Provider value={showPron}><div className="shell"><aside><h1>NIHONGO<br/>STEP <span>日</span></h1><nav>{tabs.filter(t=>t!=='관리자'||session.user.app_metadata?.role==='admin').map(t=><button key={t} className={tab===t?'active':''} onClick={()=>go(t)}>{t}</button>)}</nav><button className="secondary" onClick={()=>db.auth.signOut()}>로그아웃</button></aside><main><header><div><small>PERSONAL JAPANESE LEARNING</small><h2>{tab}</h2></div><small>{session.user.email}</small></header><audio id="lesson-audio" aria-label="일본어 음성 플레이어" controls hidden preload="none" />{notice&&<p role="alert">{notice}</p>}
  {tab==='대시보드'&&<><div className="metrics">{[['누적 문장',lessons.reduce((s,l)=>s+l.content.sentences.length,0)],['누적 단어·표현·문법',all.length],['누적 응답 정답률',total?Math.round(correct/total*100)+'%':'기록 없음'],['암기 완료',mastered],['오늘 복습 대상',due.length],['오답 복습 대상',wrong.length]].map(([k,v])=><section key={k}><small>{k}</small><strong>{v}</strong></section>)}</div><section><h3>영역별 숙련도</h3>{['단어','표현','문법','복습 퀴즈'].map(cat=>{const list=cat==='복습 퀴즈'?quizzes:all.filter(x=>x.category===cat);const n=list.filter(x=>pm.get(x.id)?.level===5).length;return <div key={cat} className="barrow"><span>{cat} · {n}/{list.length}</span><progress value={n} max={list.length||1}/></div>})}</section><section><h3>최근 학습 활동</h3>{attempts.slice(0,10).map(a=><p key={a.id}>{new Date(a.created_at).toLocaleString('ko-KR')} · {a.category} · {a.is_correct?'정답':'오답'}</p>)}{!attempts.length&&<p>아직 학습 기록이 없습니다.</p>}</section></>}
  <Workspace key={session.user.id} {...{tab,db,session,lessons,attempts,load,showPron,setShowPron,setSpeed}}/>
- {['단어','표현','문법','복습 퀴즈','오답 복습'].includes(tab)&&<section className="study">{!item?<p>학습할 항목이 없습니다.</p>:<><small>{idx%items.length+1} / {items.length} · {item.category}</small>{item.options?<><h3><Reading text={item.question}/></h3>{item.options.map((o,i)=><button className="option" key={i} disabled={busy||chosen!==null} onClick={()=>answer(i===item.correct)}><Reading text={o}/></button>)}{chosen!==null&&<p>{chosen?'정답':'오답'} · 정답: <Reading text={item.options[item.correct]}/><br/><Reading text={item.explanation}/></p>}</>:<><h3 className="japanese"><Reading text={item.jp} pron={item.pron}/></h3><button className="secondary" onClick={()=>playAudio([item.jp],speed,N)}>▶ 듣기</button>{reveal?<><p>{item.kana}</p><h3>{item.ko}</h3><p><Reading text={item.example}/></p><div className="actions"><button disabled={busy||chosen!==null} onClick={()=>answer(false)}>다시 공부</button><button disabled={busy||chosen!==null} onClick={()=>answer(true)}>알고 있어요</button></div></>:<button onClick={()=>R(true)}>뜻 확인</button>}</>}{chosen!==null&&<button onClick={next}>다음 문제</button>}</>}</section>}
+ {tab==='복습 퀴즈'&&<label>문제 유형 <select value={quizType} onChange={e=>{go(tab);setQuizType(e.target.value)}}>{['전체','문장 복습','단어 빈칸','기존 퀴즈'].map(type=><option key={type}>{type}</option>)}</select></label>}
+ {['단어','표현','문법','복습 퀴즈','오답 복습'].includes(tab)&&<section className="study">{!item?<p>학습할 항목이 없습니다.</p>:<><small>{items.length>0&&<> {idx%items.length+1} / {items.length} · </>}{item.type||item.category}{tab==='오답 복습'&&pm.has(item.id)&&' · 누적 오답 '+(pm.get(item.id).attempts-pm.get(item.id).correct)+'회'}</small>{item.options?<><h3><Reading text={item.question}/></h3>{item.hint&&<p>{item.hint}</p>}{item.options.map((o,i)=><button className="option" key={i} disabled={busy||chosen!==null} onClick={()=>answer(i===item.correct)}><Reading text={o}/></button>)}{chosen!==null&&<p>{chosen?'정답':'오답'} · 정답: <Reading text={item.options[item.correct]}/><br/><Reading text={item.explanation}/></p>}</>:<><h3 className="japanese"><Reading text={item.jp} pron={item.pron}/></h3><button className="secondary" onClick={()=>playAudio([item.jp],speed,N)}>▶ 듣기</button>{reveal?<><p>{item.kana}</p><h3>{item.ko}</h3><p><Reading text={item.example}/></p><div className="actions"><button disabled={busy||chosen!==null} onClick={()=>answer(false)}>다시 공부</button><button disabled={busy||chosen!==null} onClick={()=>answer(true)}>알고 있어요</button></div></>:<button onClick={()=>R(true)}>뜻 확인</button>}</>}{chosen!==null&&<button onClick={next}>다음 문제</button>}</>}</section>}
  </main></div></ReadingContext.Provider>
 }
