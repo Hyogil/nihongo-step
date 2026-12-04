@@ -27,7 +27,7 @@ export function playAudio(lines, speed, report) {
 
   function next() {
     if (id !== queueId || position === lines.length) return;
-    audio.src = '/api/speech?' + new URLSearchParams({text: lines[position++]});
+    audio.src = '/api/speech?' + new URLSearchParams({voice:'css10-ja-v1',text: lines[position++]});
     audio.playbackRate = Number(speed) || 1;
     audio.play().catch(error => {
       if (id !== queueId || error.name === 'AbortError') return;
