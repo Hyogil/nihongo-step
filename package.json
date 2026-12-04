@@ -1,1 +1,1 @@
-{"name":"nihongo-step","version":"0.1.0","private":true,"scripts":{"dev":"next dev","build":"next build","start":"next start"},"dependencies":{"next":"^15.5.0","react":"^19.0.0","react-dom":"^19.0.0","@supabase/supabase-js":"^2.49.0"}}
+{"name":"nihongo-step","version":"0.1.0","private":true,"scripts":{"dev":"next dev","build":"next build","start":"next start"},"dependencies":{"@echogarden/espeak-ng-emscripten":"^0.3.5","@supabase/supabase-js":"^2.49.0","kuromoji":"^0.1.2","next":"^15.5.0","react":"^19.0.0","react-dom":"^19.0.0"}}
