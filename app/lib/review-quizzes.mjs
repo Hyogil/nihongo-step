@@ -28,7 +28,7 @@ export function buildReviewQuizzes(lessons) {
       const id = lesson.lesson_date + ':' + s.jp;
       const translations = [...rows, ...sentences].filter(other => other.jp !== s.jp).map(other => other.ko);
       const meaning = makeQuestion('meaning:'+id, '문장 복습', s.jp, '문장의 뜻을 고르세요.', s.ko, translations, s.jp+' · '+s.ko);
-      if (meaning) quizzes.push(meaning);
+      if (meaning) quizzes.push({...meaning,kana:s.kana,pron:s.pron});
 
       const target = (s.words || []).filter(w => w.jp && w.ko && s.jp.includes(w.jp))
         .sort((a,b) => b.jp.length-a.jp.length)[0];

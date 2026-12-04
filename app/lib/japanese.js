@@ -1,11 +1,14 @@
 import kuromoji from 'kuromoji';
 import path from 'node:path';
 let dictionary;
-export async function readKana(text) {
+export async function readings(text) {
   dictionary ??= new Promise((resolve,reject)=>kuromoji.builder({
     dicPath:path.join(process.cwd(),'node_modules/kuromoji/dict')
   }).build((err,value)=>err?reject(err):resolve(value))).catch(err=>{dictionary=null;throw err});
-  return (await dictionary).tokenize(text).map(t=>t.pronunciation||t.reading||t.surface_form).join('');
+  const tokens=(await dictionary).tokenize(text);
+  const kana=tokens.map(t=>t.reading||t.surface_form).join('').replace(/[ァ-ヶ]/g,c=>String.fromCharCode(c.charCodeAt(0)-96));
+  const pron=hangul(tokens.map(t=>t.pronunciation||t.reading||t.surface_form).join(''));
+  return {kana,pron};
 }
 const kana='あいうえおかきくけこがぎぐげござじずぜぞさしすせそたちつてとだぢづでどなにぬねのはひふへほばびぶべぼぱぴぷぺぽまみむめもやゆよらりるれろわゐゑをゔぁぃぅぇぉゃゅょ';
 const syllables='아이우에오카키쿠케코가기구게고자지즈제조사시스세소타치츠테토다지즈데도나니누네노하히후헤호바비부베보파피푸페포마미무메모야유요라리루레로와이에오부아이우에오야유요';
