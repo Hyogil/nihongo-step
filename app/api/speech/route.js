@@ -1,10 +1,16 @@
 import init from '@echogarden/espeak-ng-emscripten';
 import {readKana} from '../../lib/japanese';
 let engine;
+export async function GET(req){
+  return speech(new URL(req.url).searchParams.get('text'));
+}
 export async function POST(req){
   const body=await req.json().catch(()=>null);
-  if(typeof body?.text!=='string'||!body.text.trim()||body.text.length>500)return new Response(null,{status:400});
-  const kana=await readKana(body.text);
+  return speech(body?.text);
+}
+async function speech(text){
+  if(typeof text!=='string'||!text.trim()||text.length>500)return new Response(null,{status:400});
+  const kana=await readKana(text);
   engine ??= init().then(module=>new module.eSpeakNGWorker()).catch(error=>{engine=null;throw error});
   const voice=await engine;
   voice.set_voice('ja');
