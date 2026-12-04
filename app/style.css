@@ -6,3 +6,15 @@ label{display:inline-flex;align-items:center;gap:.35rem;margin:.4rem}label input
 .quiz-tabs [aria-selected=true]{border-bottom-color:currentColor;font-weight:700}
 .quiz-readings{display:flex;gap:1.25rem;flex-wrap:wrap;margin-bottom:1rem}
 .quiz-readings label{display:inline-flex;align-items:center;gap:.35rem}
+.shell{grid-template-columns:230px auto minmax(0,1fr)}
+.round-slot{position:relative;z-index:2}
+.round-panel{position:sticky;top:1rem;margin-top:1rem}
+.round-trigger{writing-mode:vertical-rl;padding:.75rem .4rem;border-radius:0 8px 8px 0}
+.round-list{position:absolute;inset:0 auto auto 100%;width:16rem;max-height:80vh;overflow:auto;overscroll-behavior:contain;background:white;color:#202b39;border:1px solid #d4dce5;border-radius:10px;padding:1rem;box-shadow:0 8px 24px #14243826}
+.round-group+.round-group{border-top:1px solid #d4dce5;margin-top:1rem;padding-top:.75rem}
+.round-group h3{margin:0 0 .4rem;font-size:1rem}
+.round-group p,.round-group small{font-size:.85rem;color:inherit;opacity:.72;margin:0}
+.round-group button{width:100%;display:flex;justify-content:space-between;background:transparent;color:inherit;padding:.4rem .6rem}
+.round-group button:hover,.round-group button:focus-visible,.round-group button[aria-current=page]{background:#f6e6e9;color:#82283b}
+html[data-theme=dark] .round-list{background:#1e2d43;color:#edf2f9}
+@media(max-width:700px){.round-panel{margin:0 1rem;text-align:right}.round-trigger{writing-mode:horizontal-tb;border-radius:8px;padding:.4rem .75rem}.round-list{inset:100% 0 auto auto;text-align:left;width:min(100%,20rem);max-height:60vh}}

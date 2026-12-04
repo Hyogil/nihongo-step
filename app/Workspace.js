@@ -1,11 +1,13 @@
 'use client';
 import {useEffect,useState} from 'react';
 import Reading from './Reading';
+import {createPortal} from 'react-dom';
+import RoundPanel from './RoundPanel';
 import {playAudio,stopAudio} from './audio';
 const scenarios=['일상 회화','식당 주문','일본 여행','호텔 체크인','쇼핑','비즈니스 회의','자유 대화'];
 const normalize=s=>s.normalize('NFKC').toLowerCase().replace(/[\p{P}\s]/gu,'');
 function localDay(){return new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(new Date());}
-export default function Workspace({tab,db,session,lessons,attempts,load,showPron,setShowPron,setSpeed}){
+export default function Workspace({roundSlot,openStudy,tab,db,session,lessons,attempts,load,showPron,setShowPron,setSpeed}){
  const [date,setDate]=useState(lessons[0]?.lesson_date||''),[ix,index]=useState(0),[message,note]=useState('');
  const [marks,mark]=useState([]),[settings,config]=useState({speed:1,dark:false,goal:10}),[hidden,hide]=useState([]),[repeat,loop]=useState(false);
  const [text,input]=useState(''),[mode,select]=useState('한국어 → 일본어'),[scenario,scene]=useState(scenarios[0]),[chat,talk]=useState([]),[busy,lock]=useState(false),[logs,log]=useState(null);
@@ -29,7 +31,7 @@ export default function Workspace({tab,db,session,lessons,attempts,load,showPron
  );
  const button=(label,fn)=><button disabled={busy} onClick={()=>run(fn)}>{label}</button>;
  const marked=(item,kind)=>marks.some(x=>x.item===item&&x.kind===kind);
- return <><div aria-live="polite"><Reading text={message}/></div>
+ return <>{roundSlot&&createPortal(<RoundPanel lessons={lessons} marks={marks} user={user} activeDate={(['오늘의 학습','듣기','문장 연습'].includes(tab)&&lesson?.lesson_date)||''} onSelect={day=>{setDate(day);openStudy()}}/>,roundSlot)}<div aria-live="polite"><Reading text={message}/></div>
  {tab==='오늘의 학습'&&<><section>{dateSelect} {[['jp','일본어'],['pron','한글 발음'],['kana','히라가나'],['ko','뜻']].map(([key,label])=>
    <label key={key}><input type="checkbox"
      checked={key==='pron'?showPron:!hidden.includes(key)}
