@@ -18,3 +18,18 @@ label{display:inline-flex;align-items:center;gap:.35rem;margin:.4rem}label input
 .round-group button:hover,.round-group button:focus-visible,.round-group button[aria-current=page]{background:#f6e6e9;color:#82283b}
 html[data-theme=dark] .round-list{background:#1e2d43;color:#edf2f9}
 @media(max-width:700px){.round-panel{margin:0 1rem;text-align:right}.round-trigger{writing-mode:horizontal-tb;border-radius:8px;padding:.4rem .75rem}.round-list{inset:100% 0 auto auto;text-align:left;width:min(100%,20rem);max-height:60vh}}
+main:has(.lesson-card){max-width:1240px;margin-block:0}
+.lesson-options,.lesson-summary{font-size:1.125rem}
+.lesson-summary summary{cursor:pointer;font-weight:650}
+.lesson-card{min-height:clamp(26rem,62vh,44rem);padding:clamp(1.1rem,3vw,3rem);display:flex;flex-direction:column;gap:1.5rem}
+.lesson-pager,.lesson-actions{display:flex;gap:.5rem;align-items:center}
+.lesson-pager{justify-content:space-between;font-size:clamp(1rem,2vw,1.25rem)}
+.lesson-actions{flex-wrap:wrap;margin-top:auto;font-size:1.1rem}
+.lesson-card button{margin:0;min-height:44px}
+.lesson-copy{font-size:clamp(1.18rem,1.8vw,1.5rem);overflow-wrap:anywhere}
+.lesson-copy h3{font-size:clamp(1.8rem,3.6vw,3rem);line-height:1.55;margin-bottom:1rem}
+.lesson-copy h3 .pronunciation{font-size:.68em}
+.round-list{width:min(24rem,100vw - 18rem);max-height:85dvh;padding:1.4rem}
+.round-group h3,.round-group button{font-size:1.17rem}
+.round-group button{min-height:44px}
+@media(max-width:700px){.round-list{width:min(100%,30rem);max-height:70dvh}.lesson-pager button{padding-inline:.7rem}}
