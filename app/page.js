@@ -4,12 +4,13 @@ import {createClient} from '@supabase/supabase-js';
 import Reading,{ReadingContext,HiraganaContext} from './Reading';
 import {playAudio,stopAudio} from './audio';
 import {buildReviewQuizzes} from './lib/review-quizzes.mjs';
+import StudyCard from './StudyCard';
+import {lessonCards} from './lib/study-cards.mjs';
 import Workspace from './Workspace';
 const tabs=['대시보드','오늘의 학습','단어','표현','문법','복습 퀴즈','오답 복습','학습 기록','문장 연습','듣기','AI 회화','즐겨찾기','설정','관리자'];
-const uid=(category,jp)=>category+':'+jp.normalize('NFKC').trim();
 export default function Home(){
  const db=useMemo(()=>{const url=process.env.NEXT_PUBLIC_SUPABASE_URL,key=process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;return url&&key?createClient(url,key):null},[]);
- const [session,S]=useState(null),[email,E]=useState(''),[notice,N]=useState(''),[lessons,L]=useState([]),[progress,P]=useState([]),[attempts,A]=useState([]),[tab,T]=useState(tabs[0]),[date,D]=useState(''),[idx,I]=useState(0),[chosen,C]=useState(null),[reveal,R]=useState(false),[busy,B]=useState(false);
+ const [session,S]=useState(null),[email,E]=useState(''),[notice,N]=useState(''),[lessons,L]=useState([]),[progress,P]=useState([]),[attempts,A]=useState([]),[tab,T]=useState(tabs[0]),[date,D]=useState(''),[idx,I]=useState(0),[chosen,C]=useState(null),[busy,B]=useState(false);
  const viewVersion=useRef(0);
  const [roundSlot,setRoundSlot]=useState(null);
  const [showPron,setShowPron]=useState(true),[speed,setSpeed]=useState(1);
@@ -32,7 +33,7 @@ export default function Home(){
  useEffect(()=>{if(session)load();else{L([]);P([]);A([]);D('');}},[session?.user?.id]);
  const lesson=lessons.find(l=>l.lesson_date===date);
  const activeLessons=useMemo(()=>lesson?[lesson]:[],[lesson]);
- const all=useMemo(()=>{const map=new Map();for(const l of activeLessons){const c=l.content;for(const [cat,items] of [['단어',c.sentences.flatMap(s=>s.words)],['표현',c.expressions],['문법',c.grammar]])for(const x of items){const id=uid(cat,x.jp);if(!map.has(id))map.set(id,{...x,id,category:cat});}}return [...map.values()];},[activeLessons]);
+ const all=useMemo(()=>lessonCards(lesson?.content),[lesson]);
  const quizzes=useMemo(()=>buildReviewQuizzes(activeLessons),[activeLessons]);
  const [quizType,setQuizType]=useState('문장복습'),[quizKana,setQuizKana]=useState(false),[quizPron,setQuizPron]=useState(null),[answered,setAnswered]=useState(null);
  const pm=new Map(progress.map(p=>[p.item_id,p])); const due=all.filter(x=>pm.has(x.id)&&new Date(pm.get(x.id).due_at)<=new Date()); const wrong=[...all,...quizzes].filter(x=>pm.has(x.id)&&pm.get(x.id).correct<pm.get(x.id).attempts&&pm.get(x.id).level<5); const items=tab==='오답 복습'?wrong:tab==='복습 퀴즈'?quizzes.filter(q=>quizType==='단어퀴즈'?q.type==='단어 빈칸':q.type!=='단어 빈칸'):all.filter(x=>x.category===tab);const item=answered||items[idx%Math.max(items.length,1)];
@@ -45,9 +46,9 @@ export default function Home(){
    try{localStorage.setItem('nihongo-step:active-round:'+session.user.id,day)}catch{}
    go(tab);
  }
- function go(t){viewVersion.current++;setAnswered(null);stopAudio();T(t);I(0);C(null);R(false);N('');}
- async function answer(ok){if(busy||chosen!==null||!item)return;const version=viewVersion.current;B(true);const {error}=await db.rpc('record_answer',{p_item_id:item.id,p_category:item.category,p_correct:ok});if(error){N(error.message);B(false);return;} if(version===viewVersion.current){setAnswered(item);C(ok);R(true);}await load();B(false);}
- function next(){if(items.some(x=>x.id===item.id))I(i=>i+1);setAnswered(null);C(null);R(false);}
+ function go(t){viewVersion.current++;setAnswered(null);stopAudio();T(t);I(0);C(null);N('');}
+ async function answer(ok){if(busy||chosen!==null||!item)return;const version=viewVersion.current;B(true);const {error}=await db.rpc('record_answer',{p_item_id:item.id,p_category:item.category,p_correct:ok});if(error){N(error.message);B(false);return;} if(version===viewVersion.current){setAnswered(item);C(ok);}await load();B(false);}
+ function next(){if(items.some(x=>x.id===item.id))I(i=>i+1);setAnswered(null);C(null);}
  async function login(e){e.preventDefault();const {error}=await db.auth.signInWithOtp({email,options:{emailRedirectTo:window.location.origin,shouldCreateUser:false}});N(error?error.message:'이메일로 전송한 로그인 링크를 확인하세요.');}
  const total=roundProgress.reduce((s,p)=>s+p.attempts,0),correct=roundProgress.reduce((s,p)=>s+p.correct,0),mastered=roundProgress.filter(p=>p.level===5).length;
  if(!db)return <main><h1>NIHONGO STEP</h1><p>Supabase 공개 환경변수를 등록한 후 재배포하세요.</p></main>;
@@ -72,6 +73,6 @@ export default function Home(){
    <label><input type="checkbox" checked={quizKana} onChange={e=>setQuizKana(e.target.checked)}/>히라가나</label>
    <label><input type="checkbox" checked={quizPron??showPron} onChange={e=>setQuizPron(e.target.checked)}/>한글발음</label>
  </div>}
- <HiraganaContext.Provider value={tab==='복습 퀴즈'&&quizKana}><ReadingContext.Provider value={tab==='복습 퀴즈'?(quizPron??showPron):showPron}>{!item?<p>학습할 항목이 없습니다.</p>:<><small>{items.length>0&&<> {idx%items.length+1} / {items.length} · </>}{item.type||item.category}{tab==='오답 복습'&&pm.has(item.id)&&' · 누적 오답 '+(pm.get(item.id).attempts-pm.get(item.id).correct)+'회'}</small>{item.options?<><h3><Reading text={item.question} kana={item.kana} pron={item.pron}/></h3>{item.hint&&<p>{item.hint}</p>}{item.options.map((o,i)=><button className="option" key={i} disabled={busy||chosen!==null} onClick={()=>answer(i===item.correct)}><Reading text={o}/></button>)}{chosen!==null&&<p>{chosen?'정답':'오답'} · 정답: <Reading text={item.options[item.correct]}/><br/><Reading text={item.explanation}/></p>}</>:<><h3 className="japanese"><Reading text={item.jp} pron={item.pron}/></h3><button className="secondary" onClick={()=>playAudio([item.jp],speed,N)}>▶ 듣기</button>{reveal?<><p>{item.kana}</p><h3>{item.ko}</h3><p><Reading text={item.example}/></p><div className="actions"><button disabled={busy||chosen!==null} onClick={()=>answer(false)}>다시 공부</button><button disabled={busy||chosen!==null} onClick={()=>answer(true)}>알고 있어요</button></div></>:<button onClick={()=>R(true)}>뜻 확인</button>}</>}{chosen!==null&&<button onClick={next}>다음 문제</button>}</>}</ReadingContext.Provider></HiraganaContext.Provider></section>}
+ <HiraganaContext.Provider value={tab==='복습 퀴즈'&&quizKana}><ReadingContext.Provider value={tab==='복습 퀴즈'?(quizPron??showPron):showPron}>{!item?<p>학습할 항목이 없습니다.</p>:<><small>{items.length>0&&<> {idx%items.length+1} / {items.length} · </>}{item.type||item.category}{tab==='오답 복습'&&pm.has(item.id)&&' · 누적 오답 '+(pm.get(item.id).attempts-pm.get(item.id).correct)+'회'}</small>{item.options?<><h3><Reading text={item.question} kana={item.kana} pron={item.pron}/></h3>{item.hint&&<p>{item.hint}</p>}{item.options.map((o,i)=><button className="option" key={i} disabled={busy||chosen!==null} onClick={()=>answer(i===item.correct)}><Reading text={o}/></button>)}{chosen!==null&&<p>{chosen?'정답':'오답'} · 정답: <Reading text={item.options[item.correct]}/><br/><Reading text={item.explanation}/></p>}</>:<><StudyCard key={date+item.id} item={item} lesson={lesson} session={session} play={text=>playAudio([text],speed,N)}/><div className="actions"><button disabled={busy||chosen!==null} onClick={()=>answer(false)}>다시 공부</button><button disabled={busy||chosen!==null} onClick={()=>answer(true)}>알고 있어요</button></div></>}{chosen!==null&&<button onClick={next}>다음 문제</button>}</>}</ReadingContext.Provider></HiraganaContext.Provider></section>}
  </main></div></ReadingContext.Provider>
 }

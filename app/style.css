@@ -33,3 +33,11 @@ main:has(.lesson-card){max-width:1240px;margin-block:0}
 .round-group h3,.round-group button{font-size:1.17rem}
 .round-group button{min-height:44px}
 @media(max-width:700px){.round-list{width:min(100%,30rem);max-height:70dvh}.lesson-pager button{padding-inline:.7rem}}
+.study-detail{min-width:0;overflow-wrap:anywhere}
+.study-detail h4{font-size:1rem;margin:1.4rem 0 .25rem}
+.study-detail p{font-size:1.12rem;margin:0 0 .55rem}
+.study-detail .card-meaning{font-size:1.25rem}
+.study-example{border-inline-start:3px solid #8e7680;padding-inline-start:1rem;margin:1.25rem 0}
+.study-example h4{margin:0 0 .4rem}
+.study-detail.expression{border-top:4px solid #298273;padding-top:1rem}
+.study-detail.grammar{border-top:4px solid #7060a4;padding-top:1rem}
