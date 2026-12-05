@@ -1,0 +1,11 @@
+import {mkdir,readFile,writeFile} from 'node:fs/promises';
+import {seal} from './morning-crypto.mjs';
+const [date,input]=process.argv.slice(2);
+if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!input)throw Error('Usage: node scripts/pack-morning.mjs YYYY-MM-DD /private/lesson.json');
+const content=JSON.parse(await readFile(input,'utf8'));
+if(content.sentences?.length!==10||new Set(content.sentences.map(s=>s.jp)).size!==10||content.sentences.some(s=>!s.jp||!s.kana||!s.pron||!s.ko||!s.words?.length||s.words.some(w=>!w.jp||!w.ko))||['expressions','grammar','quizzes'].some(k=>!Array.isArray(content[k])))throw Error('Incomplete lesson');
+const response=await fetch('https://nihongo-step.vercel.app/api/health');
+if(!response.ok)throw Error('Cannot read production import key');
+const {morning_public_key}=await response.json();
+await mkdir('morning',{recursive:true});
+await writeFile('morning/'+date+'.json',JSON.stringify(seal(morning_public_key,date,content))+'\n',{flag:'wx',mode:0o600});
