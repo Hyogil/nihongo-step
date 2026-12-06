@@ -1,5 +1,6 @@
 'use client';
 import {useEffect,useRef,useState} from 'react';
+import {lessonRoundLabel} from './lib/lesson-rounds.mjs';
 
 const labels=['학습중','학습완료','미학습'];
 
@@ -19,12 +20,12 @@ export default function RoundPanel({lessons,marks,user,activeDate,onSelect}){
   },[activeDate,key,visited]);
   const completed=new Set(marks.filter(m=>m.kind==='complete').map(m=>m.item));
   const groups=labels.map(()=>[]);
-  lessons.slice().reverse().forEach((lesson,i)=>{
+  lessons.slice().reverse().forEach(lesson=>{
     const day=lesson.lesson_date, sentences=lesson.content.sentences;
     const done=sentences.filter(s=>completed.has(s.jp)).length;
     const total=sentences.length;
     const group=total>0&&done===total?1:done||visited.has(day)||day===activeDate?0:2;
-    groups[group].push({day,number:i+1,percent:total?Math.floor(done*100/total):0});
+    groups[group].push({day,label:lessonRoundLabel(day),percent:total?Math.floor(done*100/total):0});
   });
   function close(){setOpen(false);trigger.current?.focus()}
   return <div className="round-panel" onKeyDown={e=>{if(open&&e.key==='Escape')close()}}>
@@ -32,11 +33,11 @@ export default function RoundPanel({lessons,marks,user,activeDate,onSelect}){
       학습 회차 <span aria-hidden="true">{open?'▴':'▾'}</span>
     </button>
     <div className="round-list" id="round-list" hidden={!open} aria-label="학습 회차 목록" role="region">
-      {labels.map((label,i)=><div key={label} className="round-group">
-        <h3>{label} <small>{groups[i].length}개</small></h3>
-        {groups[i].length===0?<p>해당 회차가 없습니다.</p>:groups[i].map(({day,number,percent})=>
+      {labels.map((groupLabel,i)=><div key={groupLabel} className="round-group">
+        <h3>{groupLabel} <small>{groups[i].length}개</small></h3>
+        {groups[i].length===0?<p>해당 회차가 없습니다.</p>:groups[i].map(({day,label,percent})=>
           <button key={day} aria-current={day===activeDate?'page':undefined} onClick={()=>{close();onSelect(day)}}>
-            <span>{number}회차</span>{i===0&&<strong>{percent}%</strong>}
+            <span>{label}</span>{i===0&&<strong>{percent}%</strong>}
           </button>)}
       </div>)}
     </div>

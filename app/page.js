@@ -7,6 +7,7 @@ import {buildReviewQuizzes} from './lib/review-quizzes.mjs';
 import StudyCard from './StudyCard';
 import {lessonCards} from './lib/study-cards.mjs';
 import Workspace from './Workspace';
+import {lessonRoundLabel} from './lib/lesson-rounds.mjs';
 const tabs=['대시보드','오늘의 학습','단어','표현','문법','복습 퀴즈','오답 복습','학습 기록','문장 연습','듣기','AI 회화','즐겨찾기','설정','관리자'];
 export default function Home(){
  const db=useMemo(()=>{const url=process.env.NEXT_PUBLIC_SUPABASE_URL,key=process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;return url&&key?createClient(url,key):null},[]);
@@ -55,7 +56,7 @@ export default function Home(){
  if(!session)return <main className="login"><h1>NIHONGO STEP</h1><p>나만의 일본어 학습 공간</p><form onSubmit={login}><input type="email" required placeholder="이메일 주소" value={email} onChange={e=>E(e.target.value)}/><button>로그인 링크 보내기</button></form><p>{notice}</p></main>;
  return <ReadingContext.Provider value={showPron}><div className="shell"><aside><h1>NIHONGO<br/>STEP <span>日</span></h1><nav>{tabs.filter(t=>t!=='관리자'||session.user.app_metadata?.role==='admin').map(t=><button key={t} className={tab===t?'active':''} onClick={()=>go(t)}>{t}</button>)}</nav><button className="secondary" onClick={()=>db.auth.signOut()}>로그아웃</button></aside><div className="round-slot" ref={setRoundSlot}/><main><header><div><small>PERSONAL JAPANESE LEARNING</small><h2>{tab}</h2>{lesson&&<label>학습 회차
    <select aria-label="학습 회차" value={date} onChange={e=>selectRound(e.target.value)}>
-     {lessons.slice().reverse().map((l,i)=><option key={l.lesson_date} value={l.lesson_date}>{i+1}회차</option>)}
+     {lessons.slice().reverse().map(l=><option key={l.lesson_date} value={l.lesson_date}>{lessonRoundLabel(l.lesson_date)}</option>)}
    </select></label>}</div><small>{session.user.email}</small></header><audio id="lesson-audio" aria-label="일본어 음성 플레이어" controls hidden preload="none" />{notice&&<p role="alert">{notice}</p>}
  {tab==='대시보드'&&<><div className="metrics">{[['회차 문장',lesson?.content.sentences.length||0],['회차 단어·표현·문법',all.length],['회차 응답 정답률',total?Math.round(correct/total*100)+'%':'기록 없음'],['암기 완료',mastered],['오늘 복습 대상',due.length],['오답 복습 대상',wrong.length]].map(([k,v])=><section key={k}><small>{k}</small><strong>{v}</strong></section>)}</div><section><h3>영역별 숙련도</h3>{['단어','표현','문법','복습 퀴즈'].map(cat=>{const list=cat==='복습 퀴즈'?quizzes:all.filter(x=>x.category===cat);const n=list.filter(x=>pm.get(x.id)?.level===5).length;return <div key={cat} className="barrow"><span>{cat} · {n}/{list.length}</span><progress value={n} max={list.length||1}/></div>})}</section><section><h3>최근 학습 활동</h3>{roundAttempts.slice(0,10).map(a=><p key={a.id}>{new Date(a.created_at).toLocaleString('ko-KR')} · {a.category} · {a.is_correct?'정답':'오답'}</p>)}{!roundAttempts.length&&<p>아직 학습 기록이 없습니다.</p>}</section></>}
  <Workspace key={session.user.id} lesson={lesson} setDate={selectRound} attempts={roundAttempts} roundSlot={roundSlot} openStudy={()=>go('오늘의 학습')} {...{tab,db,session,lessons,load,showPron,setShowPron,setSpeed}}/>
