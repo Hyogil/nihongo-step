@@ -29,14 +29,17 @@ export async function POST(req){
   const auth=req.headers.get('authorization')||'';
   if(!auth.startsWith('Bearer '))return Response.json({error:'로그인이 필요합니다.'},{status:401});
   const body=await req.json().catch(()=>null);
-  if(!/^\d{4}-\d{2}-\d{2}$/.test(body?.date||''))return Response.json({error:'회차를 확인하세요.'},{status:400});
+  if(!/^\d{4}-\d{2}-\d{2}(#[0-9a-f-]{36})?$/.test(body?.date||''))return Response.json({error:'회차를 확인하세요.'},{status:400});
+  const [date,runId]=body.date.split('#');
   const db=createClient(process.env.NEXT_PUBLIC_SUPABASE_URL,process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
     {global:{headers:{Authorization:auth}},auth:{persistSession:false}});
   const {data:{user}}=await db.auth.getUser(auth.slice(7));
   if(!user)return Response.json({error:'다시 로그인하세요.'},{status:401});
-  const {data,error}=await db.from('lessons').select('content').eq('lesson_date',body.date).maybeSingle();
+  const {data,error}=await db.from('lessons').select('content').eq('lesson_date',date).maybeSingle();
   if(error||!data)return Response.json({error:'회차 조회 실패'},{status:404});
-  const {sentences,expressions,grammar}=data.content;
+  const content=runId?data.content.batches?.find(batch=>batch.run_id===runId)?.content:data.content;
+  if(!content)return Response.json({error:'회차 조회 실패'},{status:404});
+  const {sentences,expressions,grammar}=content;
   try{return Response.json(await generate({sentences:sentences.map(({jp,ko,point,grammar})=>({jp,ko,point,grammar})),expressions,grammar}));}
   catch{return Response.json({error:'추가 설명을 불러오지 못했습니다.'},{status:503});}
 }

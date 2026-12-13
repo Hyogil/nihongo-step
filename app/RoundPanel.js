@@ -24,7 +24,8 @@ export default function RoundPanel({lessons,marks,user,activeDate,onSelect}){
     const done=sentences.filter(s=>completed.has(s.jp)).length;
     const total=sentences.length;
     const group=total>0&&done===total?1:done||visited.has(day)||day===activeDate?0:2;
-    groups[group].push({day,number:i+1,percent:total?Math.floor(done*100/total):0});
+    const batchLabel=lesson.run_id?lesson.source_date+' '+new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date(lesson.scheduled_for)):'';
+    groups[group].push({day,number:i+1,percent:total?Math.floor(done*100/total):0,batchLabel});
   });
   function close(){setOpen(false);trigger.current?.focus()}
   return <div className="round-panel" onKeyDown={e=>{if(open&&e.key==='Escape')close()}}>
@@ -34,9 +35,9 @@ export default function RoundPanel({lessons,marks,user,activeDate,onSelect}){
     <div className="round-list" id="round-list" hidden={!open} aria-label="학습 회차 목록" role="region">
       {labels.map((label,i)=><div key={label} className="round-group">
         <h3>{label} <small>{groups[i].length}개</small></h3>
-        {groups[i].length===0?<p>해당 회차가 없습니다.</p>:groups[i].map(({day,number,percent})=>
+        {groups[i].length===0?<p>해당 회차가 없습니다.</p>:groups[i].map(({day,number,percent,batchLabel})=>
           <button key={day} aria-current={day===activeDate?'page':undefined} onClick={()=>{close();onSelect(day)}}>
-            <span>{number}회차</span>{i===0&&<strong>{percent}%</strong>}
+            <span>{number}회차{batchLabel&&<small> · {batchLabel}</small>}</span>{i===0&&<strong>{percent}%</strong>}
           </button>)}
       </div>)}
     </div>
