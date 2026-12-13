@@ -28,6 +28,14 @@ function findRun(days, runId) {
   }
 }
 
+function sameBatch(a, b) {
+  // Retrieval can truncate later display text while the bounded original stays complete.
+  const {result_content_truncated: aFlag, ...aSource} = a.source;
+  const {result_content_truncated: bFlag, ...bSource} = b.source;
+  return a.run_id === b.run_id && a.scheduled_for === b.scheduled_for &&
+    isDeepStrictEqual(a.content, b.content) && isDeepStrictEqual(aSource, bSource);
+}
+
 export async function inspectBatches(db, runIds) {
   const days = await readLessonDays(db);
   return {counts: lessonCounts(days), runs: runIds.map(run_id => {
@@ -48,7 +56,7 @@ export async function importBatch(db, data) {
     const days = attempt === 0 ? initial : await readLessonDays(db);
     const existing = findRun(days, run_id);
     if (existing) {
-      if (existing.date !== date || !isDeepStrictEqual(existing.batch, expected)) return {httpStatus: 409, error: 'different batch already exists', date, run_id, before, after: lessonCounts(days)};
+      if (existing.date !== date || !sameBatch(existing.batch, expected)) return {httpStatus: 409, error: 'different batch already exists', date, run_id, before, after: lessonCounts(days)};
       return {status: 'already_registered', date, run_id, verified: 50, before, after: lessonCounts(days)};
     }
     const duplicate = days.flatMap(day => day.content.batches || []).find(batch => batchSignature(batch.content) === signature);

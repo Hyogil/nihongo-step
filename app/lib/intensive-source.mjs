@@ -40,8 +40,8 @@ export function decodeIntensiveSource(text) {
   return {date: data.date, time: data.time, source, content: {sentences, expressions, grammar, quizzes}};
 }
 
-export function captureCompletedResult(result) {
-  if (!result.completed_at || !result.run_id || !result.scheduled_for || typeof result.content_text !== 'string') throw Error('Completed run result required');
+export function captureSourceForRun(result) {
+  if (!result.run_id || !result.scheduled_for || typeof result.content_text !== 'string') throw Error('Recorded run identity and source required');
   const decoded = decodeIntensiveSource(result.content_text);
   const time = new Date(result.scheduled_for);
   if (!Number.isFinite(time.getTime())) throw Error('Invalid scheduled time');
@@ -53,4 +53,9 @@ export function captureCompletedResult(result) {
       scheduled_for: result.scheduled_for, content_truncated: false,
       result_content_truncated: result.content_truncated === true,
       format: 'complete_capsule_v1', text: decoded.source}};
+}
+
+export function captureCompletedResult(result) {
+  if (!result.completed_at) throw Error('Completed run result required');
+  return captureSourceForRun(result);
 }
