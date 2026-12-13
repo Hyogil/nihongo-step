@@ -39,5 +39,5 @@ export function validateBatch(data) {
     if (!content[key]?.length || content[key].some(item => !item.jp || !item.ko)) throw Error('Complete expressions and grammar required');
   }
   if (!content.quizzes?.length || content.quizzes.some(q => !q.question || !Array.isArray(q.options) || q.options.length < 2 || !Number.isInteger(q.correct) || !q.options[q.correct] || !q.explanation)) throw Error('Complete original quizzes required');
-  if (content.sentences.some(sentence => !source.text.includes(sentence.jp))) throw Error('Sentence absent from original source');
+  if (content.sentences.some(sentence => !source.text.includes(sentence.jp) && !(source.format === 'complete_capsule_v1' && source.text.includes(JSON.stringify(sentence.jp).slice(1, -1))))) throw Error('Sentence absent from original source');
 }
