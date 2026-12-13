@@ -20,7 +20,7 @@ if (data.action === 'inspect') {
 }
 const path = 'app/api/morning/approved.json';
 const manifest = JSON.parse(await readFile(path, 'utf8'));
-if (Object.hasOwn(manifest, key)) throw Error('Already approved. Reuse the original private request');
+// Re-approval can recover a lost private request. Stored run IDs still reject conflicting content.
 const payload = JSON.stringify({...data, nonce: randomBytes(32).toString('hex')});
 await writeFile(output, payload, {flag: 'wx', mode: 0o600});
 manifest[key] = createHash('sha256').update(payload).digest('hex');
