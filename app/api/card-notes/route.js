@@ -17,13 +17,13 @@ const generate=unstable_cache(async lesson=>{
     body:JSON.stringify({model:process.env.OPENAI_MODEL||'gpt-4.1-mini',messages:[
       {role:'system',content:instructions},{role:'user',content:JSON.stringify(lesson)}],
       response_format:{type:'json_schema',json_schema:{name:'lesson_card_notes',strict:true,schema}}})});
-  if(!response.ok) throw Error('generation');
+  if(!response.ok) throw Error('OpenAI HTTP '+response.status);
   const notes=JSON.parse((await response.json()).choices[0].message.content);
   for(const key of keys){
     if(notes[key]?.length!==lesson[key].length||notes[key].some(n=>fields.some(k=>!n[k]?.trim())))throw Error('incomplete');
   }
   return notes;
-},['study-card-notes-v1']);
+},['study-card-notes-v2']);
 
 export async function POST(req){
   const auth=req.headers.get('authorization')||'';
@@ -39,7 +39,12 @@ export async function POST(req){
   if(error||!data)return Response.json({error:'회차 조회 실패'},{status:404});
   const content=runId?data.content.batches?.find(batch=>batch.run_id===runId)?.content:data.content;
   if(!content)return Response.json({error:'회차 조회 실패'},{status:404});
-  const {sentences,expressions,grammar}=content;
-  try{return Response.json(await generate({sentences:sentences.map(({jp,ko,point,grammar})=>({jp,ko,point,grammar})),expressions,grammar}));}
-  catch{return Response.json({error:'추가 설명을 불러오지 못했습니다.'},{status:503});}
+  const {category,position}=body;
+  if(!keys.includes(category)||!Number.isInteger(position)||position<0||!content[category]?.[position])return Response.json({error:'학습 항목을 확인하세요.'},{status:400});
+  const item=content[category][position];
+  const sentences=(content.sentences||[]).filter(s=>s.jp===item.example||s.jp.includes(item.jp)).slice(0,2).map(({jp,ko,point,grammar})=>({jp,ko,point,grammar}));
+  try{
+    const result=await generate({sentences,expressions:category==='expressions'?[item]:[],grammar:category==='grammar'?[item]:[]});
+    return Response.json({note:result[category][0]});
+  }catch(e){console.error('card-notes generation failed',e.message);return Response.json({error:'AI 설명 생성에 실패했습니다.'},{status:503});}
 }
