@@ -46,11 +46,12 @@ export default function Workspace({lesson,setDate,roundSlot,openStudy,tab,db,ses
      <strong aria-live="polite">{ix+1} / {rows.length} 문장</strong>
      <button disabled={ix>=rows.length-1} onClick={()=>turnPage(ix+1)}>다음 ›</button>
    </div>
+   <progress className="lesson-progress" aria-label="현재 문장 위치" value={ix+1} max={rows.length}/>
    <div key={s.jp} className="lesson-copy">
      {!hidden.includes('jp')&&<h3 lang="ja"><Reading text={s.jp} pron={s.pron}/></h3>}
      {!hidden.includes('kana')&&<p lang="ja">{s.kana}</p>}
      {!hidden.includes('ko')&&<p>{s.ko}</p>}
-     <p>{s.words.map((w,i)=><span key={i}>{i?' / ':''}<Reading text={w.jp} pron={w.pron}/> · {w.ko}</span>)}</p>
+     <p className="lesson-words">{s.words.map((w,i)=><span key={i}>{i?' / ':''}<Reading text={w.jp} pron={w.pron}/> · {w.ko}</span>)}</p>
      {s.point&&<p><Reading text={s.point}/></p>}
      {s.grammar&&<p><Reading text={s.grammar}/></p>}
    </div>
@@ -67,6 +68,6 @@ export default function Workspace({lesson,setDate,roundSlot,openStudy,tab,db,ses
  {tab==='학습 기록'&&<section>{!attempts.length&&<p>아직 학습 기록이 없습니다.</p>}{attempts.map(a=><p key={a.id}>{new Date(a.created_at).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'})} · {a.category} · {a.is_correct?'정답':'오답'}</p>)}</section>}
  {tab==='AI 회화'&&<section><select value={scenario} onChange={e=>{scene(e.target.value);talk([]);}}>{scenarios.map(x=><option key={x}>{x}</option>)}</select>{chat.map((x,i)=><p key={i}><b>{x.role}</b> <Reading text={x.text}/></p>)}<textarea value={text} onChange={e=>input(e.target.value)} maxLength={1000} placeholder="일본어로 대화해 보세요"/>{['전송','대화 평가'].map(label=><button key={label} disabled={busy||(label==='전송'?!text.trim():!chat.length)} onClick={()=>run(async()=>{const line={role:'나',text:label==='전송'?text:'대화를 마치고 학습 피드백을 주세요.'};const r=await api('tutor',{prompt:JSON.stringify({scenario,lessonSentences:rows.map(s=>s.jp),learned:roundMarks.filter(m=>m.kind==='complete').slice(-5).map(m=>m.item),history:chat.slice(-4),line}).slice(0,5900)});talk([...chat,line,{role:'선생님',text:r.reply}]);input('');})}>{label}</button>)}</section>}
  {tab==='관리자'&&session.user.app_metadata?.role==='admin'&&<section><h3>자료 관리</h3>{button('선택한 회차 편집',async()=>input(JSON.stringify(lesson,null,2)))}<textarea rows={12} value={text} onChange={e=>input(e.target.value)} placeholder="lesson_date 및 content JSON"/>{button('자료 저장',async()=>{await api('manage',JSON.parse(text));await load();note('저장했습니다.');})}{button('오늘 자료 생성',async()=>{const r=await api('manage',{action:'generate'});note(r.status);await load();})}{button('실행 기록',async()=>log(await api('manage')))}{logs&&<pre>{JSON.stringify(logs,null,2)}</pre>}</section>}
- {tab==='대시보드'&&<section><h3>오늘의 목표</h3><p>학습 완료 {roundMarks.filter(x=>x.kind==='complete').length}문장 · 오늘 {roundMarks.filter(x=>x.kind==='complete'&&new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(new Date(x.created_at))===localDay()).length} / {settings.goal}문장</p></section>}
+ {tab==='대시보드'&&(()=>{const today=marks.filter(x=>x.kind==='complete'&&new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(new Date(x.created_at))===localDay()).length;const goal=Math.max(1,Number(settings.goal)||10);return <section className="step-goal"><div className="step-eyebrow">DAILY GOAL</div><h3>오늘의 학습 목표 · {today} / {goal}문장</h3><progress aria-label="오늘의 학습 목표" value={Math.min(today,goal)} max={goal}/><p>{today>=goal?'오늘의 목표를 달성했어요!':goal-today+'문장 남았어요.'} · 전체 회차 기준</p><button className="secondary" onClick={openStudy}>문장 학습하기</button></section>})()}
  </>;
 }
