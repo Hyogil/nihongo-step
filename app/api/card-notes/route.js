@@ -1,5 +1,6 @@
 import {createClient} from '@supabase/supabase-js';
 import {unstable_cache} from 'next/cache';
+import {cardNoteInput,generateCardNote} from '../../lib/generate-card-note.mjs';
 
 export const maxDuration=60;
 const fields=['title','meaning','explanation','usage','example','translation'];
@@ -24,6 +25,8 @@ const generate=unstable_cache(async lesson=>{
   }
   return notes;
 },['study-card-notes-v1']);
+const generateOne=unstable_cache(input=>generateCardNote(input,{apiKey:process.env.OPENAI_API_KEY,model:process.env.OPENAI_MODEL||'gpt-4.1-mini'}),
+  ['study-card-note-v2',process.env.OPENAI_MODEL||'gpt-4.1-mini']);
 
 export async function POST(req){
   const auth=req.headers.get('authorization')||'';
@@ -39,6 +42,15 @@ export async function POST(req){
   if(error||!data)return Response.json({error:'회차 조회 실패'},{status:404});
   const content=runId?data.content.batches?.find(batch=>batch.run_id===runId)?.content:data.content;
   if(!content)return Response.json({error:'회차 조회 실패'},{status:404});
+  if(body.kind!==undefined||body.position!==undefined){
+    const input=cardNoteInput(content,body.kind,body.position);
+    if(!input)return Response.json({error:'학습 항목을 확인하세요.'},{status:400});
+    try{return Response.json({note:await generateOne(input)});}
+    catch(error){
+      console.warn('card-note generation failed',{reason:/^(not_configured|upstream_\d+|incomplete)$/.test(error.message)?error.message:error.name});
+      return Response.json({error:'설명 생성이 지연되고 있습니다. 잠시 후 다시 불러와 주세요.'},{status:503});
+    }
+  }
   const {sentences,expressions,grammar}=content;
   try{return Response.json(await generate({sentences:sentences.map(({jp,ko,point,grammar})=>({jp,ko,point,grammar})),expressions,grammar}));}
   catch{return Response.json({error:'추가 설명을 불러오지 못했습니다.'},{status:503});}
