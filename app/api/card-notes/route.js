@@ -1,6 +1,7 @@
 import {createClient} from '@supabase/supabase-js';
 import {unstable_cache} from 'next/cache';
-import {cardNoteInput,generateCardNote} from '../../lib/generate-card-note.mjs';
+import {cardNoteInput,generateCardNote,cardNoteFailure} from '../../lib/generate-card-note.mjs';
+import {storedNote} from '../../lib/card-notes.mjs';
 
 export const maxDuration=60;
 const fields=['title','meaning','explanation','usage','example','translation'];
@@ -45,10 +46,13 @@ export async function POST(req){
   if(body.kind!==undefined||body.position!==undefined){
     const input=cardNoteInput(content,body.kind,body.position);
     if(!input)return Response.json({error:'학습 항목을 확인하세요.'},{status:400});
+    const saved=storedNote({...input.item,category:body.kind==='grammar'?'문법':'표현'});
+    if(saved)return Response.json({note:saved});
     try{return Response.json({note:await generateOne(input)});}
     catch(error){
-      console.warn('card-note generation failed',{reason:/^(not_configured|upstream_\d+|incomplete)$/.test(error.message)?error.message:error.name});
-      return Response.json({error:'설명 생성이 지연되고 있습니다. 잠시 후 다시 불러와 주세요.'},{status:503});
+      const failure=cardNoteFailure(error);
+      console.warn('card-note generation failed',{code:failure.code});
+      return Response.json(failure,{status:503});
     }
   }
   const {sentences,expressions,grammar}=content;

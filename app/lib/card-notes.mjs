@@ -6,15 +6,26 @@ const expressions={
   '思い切って':['비용이나 결과 때문에 망설이다가 결심한 행동을 이야기할 때 씁니다.','결심하기까지 망설임이 있었다는 느낌이 담깁니다.','思い切って先生に相談しました。','큰맘 먹고 선생님께 상담했습니다.']
 };
 const grammar={
+  'に余裕がある':['명사 뒤에「に余裕がある」를 붙여 시간·돈·공간 등에 여유가 있음을 나타냅니다. 정중하게는「に余裕があります」라고 합니다.','時間＋に余裕がある → 時間に余裕があります. 시간이 충분하다는 뜻입니다. 여유가 없으면「時間に余裕がありません」이라고 합니다.','時間に余裕があるので、歩いて行きましょう。','시간에 여유가 있으니 걸어서 갑시다.'],
   'ないといけない':['동사의 ない형 뒤에 といけない를 붙여 해야 할 일을 나타냅니다. 정중하게 말할 때는 といけません을 씁니다.','帰る → 帰らない → 帰らないといけません. 돌아가야 한다는 뜻입니다.','明日は早く起きないといけません。','내일은 일찍 일어나야 합니다.'],
   'ばほど':['같은 동사를 ば형과 사전형으로 반복하고 뒤에 ほど를 붙입니다. 한쪽이 변할수록 다른 쪽도 변한다는 뜻입니다.','読む → 読めば読むほど. 읽는 양이 늘어날수록 생기는 변화를 뒤에 붙입니다.','この本は読めば読むほど面白くなります。','이 책은 읽으면 읽을수록 재미있어집니다.'],
   '分だけ':['동사의 보통형 뒤에 分だけ를 붙여 행동의 양이나 정도에 비례하는 결과를 나타냅니다.','練習する → 練習した分だけ. 이미 들인 연습량에 초점을 둡니다.','歩いた分だけ、目的地に近づきました。','걸은 만큼 목적지에 가까워졌습니다.']
 };
 export function storedNote(item){
-  if(item.explanation&&item.usage&&item.translation&&item.example)return {...item,title:item.jp,meaning:item.ko};
   const bank=item.category==='문법'?grammar:expressions;
   const lines=bank[item.jp.replace(/[～〜~\s]/g,'')];
-  if(!lines)return null;
-  const [explanation,usage,example,translation]=lines;
+  const clean=value=>typeof value==='string'?value.trim():'';
+  const same=(a,b)=>clean(a).normalize('NFKC').replace(/[\s\p{P}]/gu,'')===clean(b).normalize('NFKC').replace(/[\s\p{P}]/gu,'');
+  const explanation=clean(item.explanation)||lines?.[0]||clean(item.source?.[item.category==='문법'?'grammar':'point']);
+  const usage=clean(item.usage)||lines?.[1]||'';
+  let example=clean(item.example),translation=clean(item.translation);
+  if(example&&!translation&&same(example,item.source?.jp))translation=clean(item.source?.ko);
+  if(!example||!translation){
+    if(lines){example=lines[2];translation=lines[3];}
+    else if(item.source?.jp&&item.source?.ko){example=item.source.jp;translation=item.source.ko;}
+  }
+  // Imported grammar already has a rule and a translated example. Usage is optional;
+  // its absence must not discard the original teaching material or trigger generation.
+  if(!explanation||!example||!translation)return null;
   return {title:item.jp,meaning:item.ko,explanation,usage,example,translation};
 }

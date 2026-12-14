@@ -52,7 +52,7 @@ export default function StudyCard({item,lesson,session,play}){
     {word?<Example title="이 단어가 쓰인 문장" jp={src?.jp} pron={src?.pron} ko={src?.ko} play={play}/>:<>
       {(n||src?.[grammar?'grammar':'point'])&&<div><h4>{grammar?'문장을 만드는 규칙':'이럴 때 써요'}</h4>
         <p><Reading text={n?.explanation||src[grammar?'grammar':'point']}/></p></div>}
-      {n&&<div><h4>{grammar?'형태 바꿔 보기':'말투와 뉘앙스'}</h4><p><Reading text={n.usage}/></p></div>}
+      {n?.usage&&<div><h4>{grammar?'형태 바꿔 보기':'말투와 뉘앙스'}</h4><p><Reading text={n.usage}/></p></div>}
       {src&&<Example title="이번 회차 원문" jp={src.jp} ko={src.ko} pron={src.pron} play={play}/>}
       {(n?n.example!==src?.jp:!src)&&<Example title={grammar?'응용 예문':'회화 예문'} jp={n?.example||item.example} ko={n?.translation} play={play}/>}
       {!n&&status==='loading'&&<small role="status">이 항목의 설명을 불러오는 중입니다.</small>}
