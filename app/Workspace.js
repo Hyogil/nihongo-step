@@ -1,4 +1,5 @@
 'use client';
+import LessonPager from './LessonPager';
 import {useEffect,useState} from 'react';
 import Reading from './Reading';
 import {createPortal} from 'react-dom';
@@ -41,11 +42,7 @@ export default function Workspace({lesson,setDate,roundSlot,openStudy,tab,db,ses
        if(key==='pron')setShowPron(enabled);
        else hide(previous=>enabled?previous.filter(x=>x!==key):[...previous,key]);
      }}/>{label}</label>)}</section>{s?<section className="lesson-card" aria-label="학습 문장">
-   <div className="lesson-pager">
-     <button disabled={ix===0} onClick={()=>turnPage(ix-1)}>‹ 이전</button>
-     <strong aria-live="polite">{ix+1} / {rows.length} 문장</strong>
-     <button disabled={ix>=rows.length-1} onClick={()=>turnPage(ix+1)}>다음 ›</button>
-   </div>
+   <LessonPager index={ix} count={rows.length} label="문장" onChange={turnPage}/>
    <progress className="lesson-progress" aria-label="현재 문장 위치" value={ix+1} max={rows.length}/>
    <div key={s.jp} className="lesson-copy">
      {!hidden.includes('jp')&&<h3 lang="ja"><Reading text={s.jp} pron={s.pron}/></h3>}
