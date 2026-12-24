@@ -85,10 +85,10 @@ export default function Home(){
    if(items.some(x=>x.id===item.id))turnPage(idx+1);
    setReviewedMistake(null);
  }
- async function login(e){e.preventDefault();const {error}=await db.auth.signInWithOtp({email,options:{emailRedirectTo:window.location.origin,shouldCreateUser:false}});N(error?error.message:'이메일로 전송한 로그인 링크를 확인하세요.');}
+ async function login(e){e.preventDefault();const {error}=await db.auth.signInWithOtp({email,options:{emailRedirectTo:window.location.origin,shouldCreateUser:true}});N(error?error.message:'이메일로 전송한 로그인 링크를 확인하세요.');}
  const total=roundProgress.reduce((s,p)=>s+p.attempts,0),correct=roundProgress.reduce((s,p)=>s+p.correct,0),mastered=roundProgress.filter(p=>p.level===5).length;
  if(!db)return <main><h1>NIHONGO STEP</h1><p>Supabase 공개 환경변수를 등록한 후 재배포하세요.</p></main>;
- if(!session)return <main className="login"><h1>NIHONGO STEP</h1><p>나만의 일본어 학습 공간</p><form onSubmit={login}><input type="email" required placeholder="이메일 주소" value={email} onChange={e=>E(e.target.value)}/><button>로그인 링크 보내기</button></form><p>{notice}</p></main>;
+ if(!session)return <main className="login"><h1>NIHONGO STEP</h1><p>누구나 이메일 인증으로 시작하는 일본어 학습 공간</p><form onSubmit={login}><input type="email" required placeholder="이메일 주소" value={email} onChange={e=>E(e.target.value)}/><button>로그인 · 가입 링크 보내기</button></form><p>{notice}</p></main>;
  return <ReadingContext.Provider value={showPron}><div className="shell"><aside><h1>NIHONGO<br/>STEP <span>日</span></h1><nav>{tabs.filter(t=>t!=='관리자'||session.user.app_metadata?.role==='admin').map(t=><button key={t} className={tab===t?'active':''} onClick={()=>go(t)}>{t}</button>)}</nav><button className="secondary" onClick={()=>db.auth.signOut()}>로그아웃</button></aside><div className="round-slot" ref={setRoundSlot}/><main><header><div><small>NIHONGO STEP · LEARNING JOURNEY</small><h2>{tab}</h2>{lesson&&<label>학습 회차
    <select aria-label="학습 회차" value={date} onChange={e=>selectRound(e.target.value)}>
      {lessons.slice().reverse().map((l,i)=><option key={l.lesson_date} value={l.lesson_date}>{i+1}회차{l.run_id?' · '+l.source_date+' '+new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date(l.scheduled_for)):''}</option>)}
